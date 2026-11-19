@@ -190,10 +190,7 @@ def test_report_results_each_section(tmp_path, slug):
 def test_hitl_create(tmp_path, monkeypatch, hid, game):
     """Create an evaluation with one session scaffold and an empty transcript."""
     evaluation_file = tmp_path / f"{hid}-evaluation.json"
-    manual_test_cases_file = tmp_path / f"{hid}-evaluation-cases.json"
-    manual_contents = '{"manually_edited": true}\n'
-    manual_test_cases_file.write_text(manual_contents, encoding="utf-8")
-    monkeypatch.setattr("dcs_simulation_engine.hitl.create._SCENARIOS_DIR", tmp_path)
+    monkeypatch.setattr("dcs_simulation_engine.hitl.create._EVALUATIONS_DIR", tmp_path)
 
     command = ["hitl", "create", hid]
     if game != "Explore":
@@ -231,7 +228,6 @@ def test_hitl_create(tmp_path, monkeypatch, hid, game):
             "transcript": [],
         }
     ]
-    assert manual_test_cases_file.read_text(encoding="utf-8") == manual_contents
 
     # An evaluator's edits must survive an accidental second create command.
     data["sessions"][0]["description"] = "My handwritten setup."
@@ -241,7 +237,6 @@ def test_hitl_create(tmp_path, monkeypatch, hid, game):
     assert result.exit_code == 1
     assert "already exists" in result.output
     assert json.loads(evaluation_file.read_text(encoding="utf-8")) == data
-    assert manual_test_cases_file.read_text(encoding="utf-8") == manual_contents
 
 
 @pytest.mark.functional
@@ -249,7 +244,7 @@ def test_hitl_create(tmp_path, monkeypatch, hid, game):
 def test_hitl_create_rejects_paths_as_hids(tmp_path, monkeypatch, hid):
     """An HID cannot select a different output path."""
     output_dir = tmp_path / "evaluations"
-    monkeypatch.setattr("dcs_simulation_engine.hitl.create._SCENARIOS_DIR", output_dir)
+    monkeypatch.setattr("dcs_simulation_engine.hitl.create._EVALUATIONS_DIR", output_dir)
 
     result = _RUNNER.invoke(app, ["hitl", "create", hid])
     assert result.exit_code == 1
@@ -283,7 +278,7 @@ _RATING = {
 )
 def test_hitl_export_reports_incomplete_evaluations(tmp_path, monkeypatch, missing, diagnostic):
     """Export work in progress and show which conditions still prevent completion."""
-    monkeypatch.setattr("dcs_simulation_engine.hitl.create._SCENARIOS_DIR", tmp_path)
+    monkeypatch.setattr("dcs_simulation_engine.hitl.create._EVALUATIONS_DIR", tmp_path)
     evaluation = build_scaffold("NA", "Explore")
     evaluation["evaluator_id"] = "MW"
     evaluation["results"] = {"summary": "The simulator stayed in character.", "complete": True}
@@ -350,7 +345,7 @@ def test_hitl_export_reports_incomplete_evaluations(tmp_path, monkeypatch, missi
 @pytest.mark.functional
 def test_hitl_export_preserves_branch_transcripts_and_feedback(tmp_path, monkeypatch):
     """Export complete transcripts once each, with stable IDs and links to their forks."""
-    monkeypatch.setattr("dcs_simulation_engine.hitl.create._SCENARIOS_DIR", tmp_path)
+    monkeypatch.setattr("dcs_simulation_engine.hitl.create._EVALUATIONS_DIR", tmp_path)
     embedder = Mock()
     first_topic = {"Opening", "Attempt an action", "The action was blocked."}
     embedder.encode.side_effect = lambda texts, **kwargs: [[1, 0] if text in first_topic else [0, 1] for text in texts]
@@ -516,7 +511,6 @@ def test_publish_characters(tmp_path, monkeypatch):
         "dcs_simulation_engine.utils.release_policy.write_manifest",
         _mock_write_manifest,
     )
-    # compute_approved_characters has a stale import ('analysis' was renamed to 'dcs_simulation_engine')
     monkeypatch.setattr(
         "dcs_simulation_engine.utils.release_policy.compute_approved_characters",
         lambda policy, evals, chars_by_hid: [],

@@ -38,7 +38,7 @@ def _update(*options, input=""):
 @pytest.fixture
 def evaluation(tmp_path, monkeypatch):
     """Write a new evaluation scaffold to an isolated output directory."""
-    monkeypatch.setattr("dcs_simulation_engine.hitl.create._SCENARIOS_DIR", tmp_path)
+    monkeypatch.setattr("dcs_simulation_engine.hitl.create._EVALUATIONS_DIR", tmp_path)
     monkeypatch.setenv("DCS_API_KEY", "")
     data = build_scaffold("NA", "Explore")
     path = tmp_path / "NA-evaluation.json"

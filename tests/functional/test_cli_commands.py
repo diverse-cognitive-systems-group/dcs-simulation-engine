@@ -99,7 +99,7 @@ def test_cli_reporting_cycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 def test_cli_hitl_evaluation_cycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Export a complete evaluation and include session descriptions in the character report."""
-    monkeypatch.setattr("dcs_simulation_engine.hitl.create._SCENARIOS_DIR", tmp_path)
+    monkeypatch.setattr("dcs_simulation_engine.hitl.create._EVALUATIONS_DIR", tmp_path)
     source = tmp_path / "NA-evaluation.json"
     evaluation = build_scaffold("NA", "Explore")
     evaluation["evaluator_id"] = "reviewer & evaluator"

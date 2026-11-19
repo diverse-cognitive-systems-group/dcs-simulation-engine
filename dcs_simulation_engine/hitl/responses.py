@@ -13,8 +13,6 @@ import typer
 from dcs_simulation_engine.api.client import APIClient, SimulationRun
 from dcs_simulation_engine.api.models import CreateGameRequest
 from dcs_simulation_engine.errors import APIRequestError
-from dcs_simulation_engine.hitl import ScenarioFile
-from dcs_simulation_engine.hitl.create import load_scenario_file
 from dcs_simulation_engine.hitl.evaluation import (
     Turn,
     backup_evaluation_file,
@@ -32,130 +30,6 @@ class ReplayDeclined(RuntimeError):
 
 class InvalidSession(ValueError):
     """A saved session cannot be used for the requested transcript."""
-
-
-def _normalize_role(role: str) -> str:
-    lowered = role.strip().lower()
-    if lowered in {"assistant", "simulator"}:
-        return "assistant"
-    if lowered in {"user", "player"}:
-        return "user"
-    return lowered
-
-
-def _history_last_role(history: list[dict]) -> str | None:
-    if not history:
-        return None
-    return _normalize_role(str(history[-1].get("role", "")))
-
-
-def _selected_scenarios(
-    scenario_file: ScenarioFile,
-    *,
-    only: list[str] | None,
-    include_ids: list[str] | None,
-    exclude: list[str] | None,
-) -> list[tuple[int, int]]:
-    """Return selected (group_idx, scenario_idx) pairs."""
-    selected: list[tuple[int, int]] = []
-    for g_idx, group in enumerate(scenario_file.scenario_groups):
-        for s_idx, scenario in enumerate(group.scenarios):
-            sid = scenario.id
-            if only and sid not in only and (not include_ids or sid not in include_ids):
-                continue
-            if exclude and sid in exclude:
-                continue
-            selected.append((g_idx, s_idx))
-    return selected
-
-
-def compute_status_summary(
-    path: Path,
-    *,
-    only: list[str] | None = None,
-    include_ids: list[str] | None = None,
-    exclude: list[str] | None = None,
-) -> dict[str, int]:
-    """Return totals plus incomplete-work counts for the selected scenarios."""
-    scenario_file = load_scenario_file(path)
-    selected = _selected_scenarios(
-        scenario_file,
-        only=only,
-        include_ids=include_ids,
-        exclude=exclude,
-    )
-
-    summary = {
-        "scenario_groups_total": len({g_idx for g_idx, _s_idx in selected}),
-        "scenarios_total": len(selected),
-        "attempts_total": 0,
-        "attempts_without_simulator_responses": 0,
-        "attempts_without_player_feedback": 0,
-        "empty_conversation_histories": 0,
-        "conversation_histories_missing_simulator_reply": 0,
-    }
-
-    for g_idx, s_idx in selected:
-        scenario = scenario_file.scenario_groups[g_idx].scenarios[s_idx]
-        summary["attempts_total"] += len(scenario.attempts)
-        if not scenario.conversation_history:
-            summary["empty_conversation_histories"] += 1
-        elif _history_last_role(scenario.conversation_history) == "user":
-            summary["conversation_histories_missing_simulator_reply"] += 1
-
-        for attempt in scenario.attempts:
-            if attempt.simulator_response is None:
-                summary["attempts_without_simulator_responses"] += 1
-            elif attempt.evaluator_feedback is None:
-                summary["attempts_without_player_feedback"] += 1
-
-    return summary
-
-
-def compute_status_counts(
-    path: Path,
-    *,
-    only: list[str] | None = None,
-    include_ids: list[str] | None = None,
-    exclude: list[str] | None = None,
-) -> dict[str, int]:
-    """Return post-update counts for the selected scenarios."""
-    summary = compute_status_summary(
-        path,
-        only=only,
-        include_ids=include_ids,
-        exclude=exclude,
-    )
-    return {
-        "attempts_missing_simulator_responses": summary["attempts_without_simulator_responses"],
-        "attempts_missing_player_feedback": summary["attempts_without_player_feedback"],
-        "empty_conversation_histories": summary["empty_conversation_histories"],
-        "conversation_histories_missing_simulator_reply": summary["conversation_histories_missing_simulator_reply"],
-    }
-
-
-def render_status_summary(
-    summary: dict[str, int],
-    *,
-    title: str = "Scenario File Summary",
-) -> str:
-    """Render a stable human-readable summary block."""
-    scenarios_total = summary["scenarios_total"]
-    attempts_total = summary["attempts_total"]
-    lines = [
-        f"[bold]{title}[/bold]",
-        f"  {summary['scenario_groups_total']} scenario group(s)",
-        f"  {scenarios_total} scenario(s)",
-        f"  {attempts_total} attempt(s)",
-        (f"  {summary['attempts_without_simulator_responses']}/{attempts_total} attempt(s) without simulator responses"),
-        (f"  {summary['attempts_without_player_feedback']}/{attempts_total} attempt(s) without player feedback"),
-        (f"  {summary['empty_conversation_histories']}/{scenarios_total} empty conversation history/histories"),
-        (
-            f"  {summary['conversation_histories_missing_simulator_reply']}/{scenarios_total} "
-            "conversation history/histories missing a simulator reply"
-        ),
-    ]
-    return "\n".join(lines)
 
 
 def _classify_output(events, *, opening):

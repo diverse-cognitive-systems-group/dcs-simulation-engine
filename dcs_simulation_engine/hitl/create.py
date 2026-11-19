@@ -1,19 +1,12 @@
-"""Scaffold a character evaluation and read or write scenario files."""
+"""Scaffold a character evaluation file."""
 
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from dcs_simulation_engine.hitl import ScenarioFile
-
 # Repo-relative paths
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_SCENARIOS_DIR = _REPO_ROOT / "evaluations" / "characters"
-
-
-def scenarios_path_for(hid: str) -> Path:
-    """Return the expected output path for a character's evaluation cases file."""
-    return _SCENARIOS_DIR / f"{hid}-evaluation-cases.json"
+_EVALUATIONS_DIR = _REPO_ROOT / "evaluations" / "characters"
 
 
 def evaluation_path_for(hid: str) -> Path:
@@ -21,7 +14,7 @@ def evaluation_path_for(hid: str) -> Path:
     filename = f"{hid}-evaluation.json"
     if not hid.strip() or "\\" in hid or "\0" in hid or Path(filename).name != filename:
         raise ValueError("Provide a character HID without path components.")
-    return _SCENARIOS_DIR / filename
+    return _EVALUATIONS_DIR / filename
 
 
 def build_scaffold(hid: str, game: str) -> dict:
@@ -67,19 +60,3 @@ def save_scaffold(scaffold: dict, path: Path) -> None:
     contents = json.dumps(scaffold, indent=2, ensure_ascii=False)
     with path.open("x", encoding="utf-8") as file:
         file.write(contents)
-
-
-def load_scenario_file(path: Path) -> ScenarioFile:
-    """Load and parse a scenarios JSON file."""
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return ScenarioFile.model_validate(data)
-
-
-def save_scenario_file(path: Path, scenario_file: ScenarioFile) -> None:
-    """Write a ScenarioFile back to disk (atomic via temp file)."""
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(
-        json.dumps(scenario_file.model_dump(), indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
-    tmp.replace(path)

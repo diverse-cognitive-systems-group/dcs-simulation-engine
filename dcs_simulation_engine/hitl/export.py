@@ -46,7 +46,7 @@ def export_results(
     summary = (evaluation.get("results") or {}).get("summary")
 
     if output_dir is None:
-        output_dir = evaluation_path.parent / f"{character_hid}-scenario-results"
+        output_dir = evaluation_path.parent / f"hitl_{character_hid}"
 
     created_at = evaluation["created_at"]
     updated_at = evaluation["updated_at"]
@@ -131,13 +131,13 @@ def export_results(
     runs_metadata = [
         {
             "run_id": str(uuid.uuid4()),
-            "name": f"{character_hid} HITL Scenario Test",
+            "name": f"{character_hid} HITL Evaluation",
             "run_config": {"source": "hitl", "npc_hid": character_hid},
             "created_at": created_at,
         }
     ]
     manifest = {
-        "source": "scenario-testing",
+        "source": "hitl",
         "npc_hid": character_hid,
         "evaluator_id": evaluator_id,
         "evaluation_summary": summary if isinstance(summary, str) else "",

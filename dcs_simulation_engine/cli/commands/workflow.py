@@ -54,10 +54,10 @@ ru.STYLE_ABORTED = "white"
 #   ├── report          report generation
 #   │   ├── coverage    character coverage report
 #   │   └── results     HTML report from a results directory
-#   ├── hitl            human-in-the-loop scenario testing
-#   │   ├── create      scaffold a new test cases file for a character
+#   ├── hitl            human-in-the-loop character evaluation
+#   │   ├── create      scaffold a character evaluation file
 #   │   ├── update      generate engine responses and/or collect feedback
-#   │   └── export      convert completed test cases -> results dir
+#   │   └── export      export the evaluation to a results directory
 #   └── publish
 #       └── characters  publish evaluation results
 # ---------------------------------------------------------------------------
@@ -590,13 +590,11 @@ def _hitl_update_cmd(
     session_only: Optional[List[int]] = typer.Option(
         None,
         "--session",
-        "--case",
         help="Process this top-level session number (starting at 1). Repeatable.",
     ),
     session_exclude: Optional[List[int]] = typer.Option(
         None,
         "--exclude-session",
-        "--exclude-case",
         help="Skip this top-level session number. Repeatable.",
     ),
 ) -> None:
