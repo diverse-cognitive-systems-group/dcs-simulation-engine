@@ -243,6 +243,7 @@ def test_generates_nested_forks_and_rates_every_response(evaluation, backend, mo
 def test_complete_requires_a_written_summary(evaluation, summary):
     """A rated evaluation needs a nonblank written summary before it is complete."""
     path, data = evaluation
+    data["evaluator_id"] = "MW"
     if summary is not None:
         data["results"] = {"summary": summary}
     data["sessions"][0]["transcript"] = [
@@ -261,6 +262,44 @@ def test_complete_requires_a_written_summary(evaluation, summary):
     assert result.exit_code == 0, result.output
     assert "Evaluation summary complete: yes" in result.output
     assert load_evaluation_file(path)["results"]["complete"]
+
+
+def test_requires_evaluator_id_before_collecting_feedback(evaluation):
+    """Save the evaluator ID even when the evaluator skips the first rating."""
+    path, data = evaluation
+    data["results"] = {"summary": "The opening was consistent with the character."}
+    data["sessions"][0]["transcript"] = [{"type": "message", "source": "npc", "content": "Opening scene."}]
+    _write(path, data)
+
+    result = _update("--skip-simulator-responses", input=" \t\n  MW  \n\n")
+    assert result.exit_code == 0, result.output
+    assert "Enter a nonblank evaluator ID." in result.output
+    assert result.output.index("Evaluator ID:") < result.output.index("Rating")
+    saved = load_evaluation_file(path)
+    assert saved["evaluator_id"] == "MW"
+    assert saved["results"]["counts"]["rated"] == 0
+
+    result = _update("--skip-simulator-responses", input="u\n\n")
+    assert result.exit_code == 0, result.output
+    assert "Evaluator ID:" not in result.output
+    assert load_evaluation_file(path)["results"]["complete"]
+
+
+def test_complete_requires_evaluator_id_even_when_feedback_is_skipped(evaluation):
+    """A fully rated evaluation with a written summary still needs attribution."""
+    path, data = evaluation
+    data["evaluator_id"] = " \t"
+    data["results"] = {"summary": "The opening was consistent with the character.", "complete": True}
+    data["sessions"][0]["transcript"] = [
+        {"type": "message", "source": "npc", "content": "Opening scene.", "evaluator_feedback": RATED},
+    ]
+    _write(path, data)
+
+    result = _update("--skip-simulator-responses", "--skip-player-feedback")
+    assert result.exit_code == 0, result.output
+    assert "Evaluator ID:" not in result.output
+    assert "Evaluation summary complete: no" in result.output
+    assert not load_evaluation_file(path)["results"]["complete"]
 
 
 def test_rerun_recovers_saved_reply_and_keeps_existing_branch(evaluation, backend):

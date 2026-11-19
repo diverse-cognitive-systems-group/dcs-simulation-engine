@@ -156,14 +156,17 @@ def _transcript_counts(sessions):
     return turns, pending, responses
 
 
-def _completion_issues(pending, response_count, rated_count, summary):
+def _completion_issues(data, pending, response_count, rated_count):
     issues = []
+    if not data["evaluator_id"].strip():
+        issues.append("Missing evaluator_id. Set it in the evaluation file or run dcs hitl update")
     if pending:
         issues.append(f"{pending} opening(s), turn(s), or branches missing a simulator response")
     elif not response_count:
         issues.append("No simulator responses")
     if unrated := response_count - rated_count:
         issues.append(f"{unrated} simulator response(s) missing evaluator feedback")
+    summary = (data.get("results") or {}).get("summary")
     if not isinstance(summary, str) or not summary.strip():
         issues.append("Missing evaluator summary in results.summary")
     return issues
@@ -173,11 +176,7 @@ def evaluation_completion_issues(data):
     """Describe work still needed before publishing an evaluation."""
     _, pending, responses = _transcript_counts(data["sessions"])
     rated_count = sum(response.get("evaluator_feedback") is not None for response in responses)
-    summary = (data.get("results") or {}).get("summary")
-    issues = _completion_issues(pending, len(responses), rated_count, summary)
-    if not data["evaluator_id"].strip():
-        issues.insert(0, "Missing evaluator_id. Set it in the evaluation file")
-    return issues
+    return _completion_issues(data, pending, len(responses), rated_count)
 
 
 def compute_results(data: dict) -> dict:
@@ -185,9 +184,9 @@ def compute_results(data: dict) -> dict:
     turns, pending, responses = _transcript_counts(data["sessions"])
     ratings = [entry["evaluator_feedback"] for entry in responses if entry.get("evaluator_feedback") is not None]
     results = dict(data.get("results") or {})
-    summary = results.setdefault("summary", "")
+    results.setdefault("summary", "")
     results.update(
-        complete=not _completion_issues(pending, len(responses), len(ratings), summary),
+        complete=not _completion_issues(data, pending, len(responses), len(ratings)),
         counts={
             "sessions": len(data["sessions"]),
             "turns": turns,
@@ -246,7 +245,7 @@ def render_evaluation_summary(data, selected):
     """Show pending work for the selection and completion for the whole file."""
     turns, pending, responses = _transcript_counts([data["sessions"][index] for index in selected])
     unrated = sum(entry.get("evaluator_feedback") is None for entry in responses)
-    complete = "yes" if compute_results(data)["complete"] else "no"
+    complete = "no" if evaluation_completion_issues(data) else "yes"
     return "\n".join(
         [
             "[bold]Evaluation File Summary[/bold]",

@@ -327,6 +327,11 @@ def test_hitl_export_reports_incomplete_evaluations(tmp_path, monkeypatch, missi
             assert "Finish the evaluation before publishing." in first_section
             if missing == "summary":
                 assert "No written summary provided." in first_section
+        monkeypatch.setattr("dcs_simulation_engine.cli.commands.workflow.find_repo_root", lambda: tmp_path)
+        result = _RUNNER.invoke(app, ["publish", "characters", str(report_path), "--evaluator-id", "MW"])
+        assert result.exit_code == 1, result.output
+        assert "The HITL evaluation is incomplete." in result.output
+        assert not (tmp_path / "database_seeds").exists()
         if missing == "evaluator_id":
             sessions = json.loads((out_dir / "sessions.json").read_text(encoding="utf-8"))
             assert sessions[0]["player_id"] is None
@@ -483,6 +488,63 @@ _SIM_QUALITY_HTML = """\
 </table>
 </body></html>
 """
+
+
+@pytest.mark.functional
+def test_publish_complete_hitl_report_uses_evaluation_attribution(tmp_path, monkeypatch):
+    """Publish a generated HITL report with the original evaluator ID."""
+    monkeypatch.setattr("dcs_simulation_engine.cli.commands.workflow.find_repo_root", lambda: tmp_path)
+    monkeypatch.setattr("dcs_simulation_engine.hitl.create._EVALUATIONS_DIR", tmp_path)
+    dev_dir = tmp_path / "database_seeds" / "dev"
+    prod_dir = tmp_path / "database_seeds" / "prod"
+    dev_dir.mkdir(parents=True)
+    prod_dir.mkdir()
+    (dev_dir / "characters.json").write_text(json.dumps([{"hid": "NA"}]), encoding="utf-8")
+    policy = _REPO_ROOT / "character-release-policy.yml"
+    (tmp_path / policy.name).write_bytes(policy.read_bytes())
+
+    evaluator_id = 'MW & "co"'
+    evaluation = build_scaffold("NA", "Explore")
+    evaluation["evaluator_id"] = evaluator_id
+    evaluation["results"] = {"summary": "The opening was consistent with the character."}
+    evaluation["sessions"][0]["transcript"] = [
+        {"type": "message", "source": "npc", "content": "Opening", "evaluator_feedback": _RATING},
+    ]
+    (tmp_path / "NA-evaluation.json").write_text(json.dumps(evaluation), encoding="utf-8")
+    results_dir = tmp_path / "results" / "hitl_NA"
+    result = _RUNNER.invoke(app, ["hitl", "export", "NA"])
+    assert result.exit_code == 0, result.output
+    report = tmp_path / "report.html"
+    result = _RUNNER.invoke(app, ["report", "results", str(results_dir), "--only", "sim-quality", "--report-path", str(report)])
+    assert result.exit_code == 0, result.output
+
+    command = ["publish", "characters", str(report), "--evaluator-expertise", "researcher"]
+    evals_path = dev_dir / "character_evaluations.json"
+    result = _RUNNER.invoke(app, [*command, "--evaluator-id", "Somebody else"], input="y\n")
+    assert result.exit_code == 1, result.output
+    assert "--evaluator-id must match the HITL report's evaluator ID." in result.output
+    assert not evals_path.exists() and not list(prod_dir.iterdir())
+
+    result = _RUNNER.invoke(app, command, input="y\n")
+    assert result.exit_code == 0, result.output
+    (entry,) = json.loads(evals_path.read_text(encoding="utf-8"))
+    assert entry["evaluator_id"] == evaluator_id
+    assert entry["expertise"] == "researcher"
+    assert (prod_dir / "release_manifest.json").is_file()
+
+
+@pytest.mark.functional
+def test_publish_requires_metadata_for_hitl_summary(tmp_path, monkeypatch):
+    """Reject older HITL reports and direct the user to regenerate them."""
+    monkeypatch.setattr("dcs_simulation_engine.cli.commands.workflow.find_repo_root", lambda: tmp_path)
+    report = tmp_path / "report.html"
+    old_summary = '<section id="section-evaluation-summary"><h2>Summary</h2></section>'
+    report.write_text(_SIM_QUALITY_HTML.replace("<body>", f"<body>{old_summary}"), encoding="utf-8")
+
+    result = _RUNNER.invoke(app, ["publish", "characters", str(report)])
+    assert result.exit_code == 1, result.output
+    assert "The HITL report is missing valid completion or evaluator metadata." in " ".join(result.output.split())
+    assert not (tmp_path / "database_seeds").exists()
 
 
 @pytest.mark.functional

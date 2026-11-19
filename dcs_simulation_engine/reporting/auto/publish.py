@@ -1,7 +1,7 @@
 """Publish utilities for dcs.
 
 Provides pure functions for:
-- Parsing the per-NPC simulation quality table from a report HTML
+- Reading per-NPC scores and HITL publication metadata from report HTML
 - Building CharacterRecord from a characters.json document
 - Loading / saving JSON seed files
 """
@@ -18,8 +18,8 @@ from dcs_simulation_engine.dal.base import CharacterRecord
 # ---------------------------------------------------------------------------
 
 
-class _TableParser(HTMLParser):
-    """Extract rows from a <table id="..."> element."""
+class _ReportParser(HTMLParser):
+    """Read evaluation metadata and score rows from a simulation quality report."""
 
     def __init__(self, table_id: str) -> None:
         super().__init__()
@@ -28,6 +28,8 @@ class _TableParser(HTMLParser):
         self._in_thead = False
         self._in_tbody = False
         self._in_cell = False
+        self._in_evaluation_summary = False
+        self.evaluation_metadata: dict[str, str | None] | None = None
         self._current_row: list[str] = []
         self._current_cell: list[str] = []
         self.headers: list[str] = []
@@ -35,6 +37,14 @@ class _TableParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr_dict = dict(attrs)
+        if tag == "section" and attr_dict.get("id") == "section-evaluation-summary":
+            if self.evaluation_metadata is not None:
+                raise ValueError("The report contains multiple HITL evaluation summaries.")
+            self._in_evaluation_summary = True
+            self.evaluation_metadata = {}
+        elif self._in_evaluation_summary and tag == "div" and "data-evaluation-complete" in attr_dict:
+            self.evaluation_metadata = attr_dict
+            self._in_evaluation_summary = False
         if tag == "table" and attr_dict.get("id") == self._target_id:
             self._in_target = True
         if not self._in_target:
@@ -50,6 +60,8 @@ class _TableParser(HTMLParser):
             self._current_row = []
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "section":
+            self._in_evaluation_summary = False
         if not self._in_target:
             return
         if tag == "table":
@@ -88,24 +100,22 @@ class _TableParser(HTMLParser):
                 pass
 
 
-def parse_sim_quality_table(html: str) -> list[dict[str, Any]]:
-    """Parse the per-NPC simulation quality table from a report HTML string.
-
-    Returns a list of dicts, one per NPC character::
-
-        [{"npc_hid": "NA", "turns": 25, "icf": 0.96, "dms": 0.01}, ...]
-
-    Raises:
-    ------
-    ValueError
-        If the table ``sim-quality-per-npc-table`` is not found in the HTML.
-        This means the report was generated before the simulation_quality section
-        was added. Regenerate with::
-
-            dcs generate report ... --template simulation_quality
-    """
-    parser = _TableParser("sim-quality-per-npc-table")
+def parse_publish_report(html: str) -> tuple[list[dict[str, Any]], str | None]:
+    """Return per-NPC scores and the evaluator ID for a publishable HITL report."""
+    parser = _ReportParser("sim-quality-per-npc-table")
     parser.feed(html)
+
+    evaluator_id = None
+    if (metadata := parser.evaluation_metadata) is not None:
+        status = metadata.get("data-evaluation-complete")
+        if status == "false":
+            raise ValueError("The HITL evaluation is incomplete. Finish it, export it again, and regenerate the report before publishing.")
+        evaluator_id = (metadata.get("data-evaluator-id") or "").strip()
+        if status != "true" or not evaluator_id:
+            raise ValueError(
+                "The HITL report is missing valid completion or evaluator metadata. "
+                "Regenerate it with `dcs report results <results_dir> --only sim-quality`."
+            )
 
     if not parser.headers:
         raise ValueError(
@@ -168,7 +178,7 @@ def parse_sim_quality_table(html: str) -> list[dict[str, Any]]:
             }
         )
 
-    return results
+    return results, evaluator_id
 
 
 # ---------------------------------------------------------------------------

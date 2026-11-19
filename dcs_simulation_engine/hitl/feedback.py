@@ -123,11 +123,24 @@ def _prompt_feedback(console, label, session_id, descriptions, history, response
 def collect_feedback(path: Path, *, selected, console):
     """Prompt for unrated responses and checkpoint each rating."""
     data = load_evaluation_file(path)
+    if not data["evaluator_id"].strip():
+        while not (evaluator_id := typer.prompt("Evaluator ID", default="", show_default=False).strip()):
+            console.print("Enter a nonblank evaluator ID.", style="warning")
+        current = load_evaluation_file(path)
+        if (
+            current["character_hid"] != data["character_hid"]
+            or current["evaluator_id"] != data["evaluator_id"]
+            or current["sessions"] != data["sessions"]
+        ):
+            raise ValueError("The evaluation changed while the evaluator ID was being entered. Run update again.")
+        current["evaluator_id"] = evaluator_id
+        save_evaluation_file(path, current)
+        data = current
+
     if data.get("evaluator_instructions"):
         console.print(Text.assemble(("Instructions: ", "bold"), data["evaluator_instructions"]))
         console.print()
-    if data["evaluator_id"]:
-        console.print(Text(f"Evaluator: {data['evaluator_id']}"), style="dim")
+    console.print(Text(f"Evaluator: {data['evaluator_id'].strip()}"), style="dim")
     for index in selected:
         root = data["sessions"][index]
         for entry_path, session_id, descriptions, history, response in _feedback_targets(root):

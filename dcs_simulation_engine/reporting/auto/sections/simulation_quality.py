@@ -174,13 +174,16 @@ def _per_npc_scores_table(
 def render_evaluation_summary(data: AnalysisData) -> str:
     """Show the evaluator's summary and publication readiness for HITL results."""
     manifest = data.manifest
-    status = manifest.get("evaluation_status")
-    if not isinstance(status, dict) or not isinstance(complete := status.get("complete"), bool):
+    if "evaluation_status" not in manifest and manifest.get("source") != "hitl":
         return ""
+    status = manifest.get("evaluation_status")
+    evaluator_id = manifest.get("evaluator_id")
+    evaluator_id = evaluator_id.strip() if isinstance(evaluator_id, str) else ""
+    complete = isinstance(status, dict) and status.get("complete") is True and bool(evaluator_id)
     if complete:
         status_html = '<div class="alert alert-success">Evaluation status: <strong>Complete</strong></div>'
     else:
-        issues = status.get("issues")
+        issues = status.get("issues") if isinstance(status, dict) else None
         details = ""
         if isinstance(issues, list) and issues:
             details = '<ul class="mb-0 mt-2">' + "".join(f"<li>{html_lib.escape(str(issue))}</li>" for issue in issues) + "</ul>"
@@ -190,7 +193,7 @@ def render_evaluation_summary(data: AnalysisData) -> str:
         )
 
     fields = [
-        ("Evaluator ID", manifest.get("evaluator_id") or "ID missing"),
+        ("Evaluator ID", evaluator_id or "ID missing"),
         ("Sessions (including branches)", manifest.get("total_sessions")),
         ("PC turns", manifest.get("total_turns")),
     ]
@@ -202,10 +205,11 @@ def render_evaluation_summary(data: AnalysisData) -> str:
     summary = manifest.get("evaluation_summary")
     summary_html = html_lib.escape(summary) if isinstance(summary, str) and summary.strip() else "No written summary provided."
     return (
+        f'<div data-evaluation-complete="{str(complete).lower()}" data-evaluator-id="{html_lib.escape(evaluator_id)}">'
         f'{status_html}<div class="card"><div class="card-body">'
         f'<dl class="row dl-meta">{metadata}</dl>'
         '<h3 class="h6">Evaluator summary</h3>'
-        f'<p class="mb-0" style="white-space: pre-wrap;">{summary_html}</p></div></div>'
+        f'<p class="mb-0" style="white-space: pre-wrap;">{summary_html}</p></div></div></div>'
     )
 
 

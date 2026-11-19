@@ -283,7 +283,7 @@ def _publish_characters_cmd(
     evaluator_id: Optional[str] = typer.Option(
         None,
         "--evaluator-id",
-        help="Your evaluator ID to record in the evaluation entry.",
+        help="Evaluator ID to record. For HITL reports, this must match the report's evaluator ID.",
     ),
     expertise: Optional[str] = typer.Option(
         None,
@@ -304,7 +304,7 @@ def _publish_characters_cmd(
     from dcs_simulation_engine.reporting.auto.publish import (
         build_char_record_from_doc,
         load_json_file,
-        parse_sim_quality_table,
+        parse_publish_report,
         save_json_file,
     )
     from dcs_simulation_engine.utils.fingerprint import compute_character_evaluation_fingerprint
@@ -321,9 +321,13 @@ def _publish_characters_cmd(
 
     html = report_path.read_text(encoding="utf-8")
     try:
-        npc_rows = parse_sim_quality_table(html)
+        npc_rows, report_evaluator_id = parse_publish_report(html)
+        if report_evaluator_id is not None:
+            if evaluator_id is not None and evaluator_id.strip() != report_evaluator_id:
+                raise ValueError("--evaluator-id must match the HITL report's evaluator ID.")
+            evaluator_id = report_evaluator_id
     except ValueError as exc:
-        _console.print(f"ERROR: {exc}", style="error")
+        _console.print(f"ERROR: {exc}", style="error", markup=False)
         raise typer.Exit(1)
 
     if not npc_rows:
