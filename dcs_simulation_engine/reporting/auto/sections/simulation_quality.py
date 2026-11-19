@@ -48,6 +48,8 @@ def _compute_covered_categories(npc_hid: str, runs_df: pd.DataFrame) -> set[str]
     return set(char_runs[col].dropna().astype(str).unique()) & category_ids
 
 
+# TODO: Use session counts when interpreting fidelity and coverage scores so a small sample
+# does not imply strong evidence.
 def _scores_summary_card(
     transcripts_df: pd.DataFrame,
     coverage_text: str | None = None,

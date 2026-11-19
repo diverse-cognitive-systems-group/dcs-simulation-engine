@@ -406,6 +406,7 @@ def _publish_characters_cmd(
             continue
 
         record = build_char_record_from_doc(char_doc)
+        # TODO(character-dev 2.0): Publish the fingerprint captured when the character was evaluated.
         fp = compute_character_evaluation_fingerprint(record)
 
         new_eval_entries.append(
