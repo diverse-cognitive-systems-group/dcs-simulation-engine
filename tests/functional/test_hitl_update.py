@@ -401,12 +401,14 @@ def test_invalid_branch_regenerates_only_after_confirmation(evaluation, backend,
     assert "--replay-invalid-sessions" in result.output
     result = _update("--skip-player-feedback", "--replay-invalid-sessions", input="n\n")
     assert result.exit_code == 0, result.output
+    assert "Replaying sessions and updating simulator responses..." not in result.output
     assert path.read_bytes() == before
     assert backend.calls == calls
     assert not list(path.parent.glob("*.backup-*.json"))
 
     result = _update("--skip-player-feedback", "--replay-invalid-sessions", input="y\n")
     assert result.exit_code == 0, result.output
+    assert result.output.index("Saved the original evaluation") < result.output.index("Replaying sessions and updating simulator responses...")
     (backup,) = path.parent.glob("*.backup-*.json")
     assert backup.read_bytes() == before
     root = load_evaluation_file(path)["sessions"][0]
@@ -526,6 +528,28 @@ def test_update_reports_character_rejected_by_server(evaluation, backend, monkey
     assert f"Session 1: Could not start Explore with PC NA and NPC {hid}." in " ".join(result.output.split())
     assert f"Invalid npc_choice: {hid}" in result.output
     assert path.read_bytes() == before
+
+
+def test_update_suggests_checking_api_key_after_unauthorized(evaluation, backend, monkeypatch):
+    """Explain that a 401 can mean the API key no longer matches the engine instance."""
+    request = httpx.Request("GET", "http://localhost:8000/api/sessions/session-1/reconstruction")
+    response = httpx.Response(401, request=request)
+    error = httpx.HTTPStatusError("401 Unauthorized", request=request, response=response)
+
+    async def unauthorized(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(responses, "generate_responses", unauthorized)
+    result = _update()
+
+    assert result.exit_code == 1
+    assert "401 Unauthorized" in result.output
+    assert "Check that your DCS API key is current" in result.output
+    assert "new engine instance" in result.output
+    assert "curl -s -X POST http://localhost:8000/api/player/anonymous" in result.output
+    assert "Generate an anonymous key" in result.output
+    assert "DCS_API_KEY" in result.output
+    assert "--api-key" in result.output
 
 
 def test_preserves_annotations_edited_during_generation(evaluation, backend, monkeypatch):

@@ -292,6 +292,7 @@ def _confirm_replacements(path, data, selected, plans, console):
     if replacements:
         backup = backup_evaluation_file(path)
         console.print(f"Saved the original evaluation to {backup}", style="dim")
+    return bool(replacements)
 
 
 def _reset_plan(plan):
@@ -436,7 +437,7 @@ async def generate_responses(
         )
         for index in selected
     }
-    _confirm_replacements(path, data, selected, plans, console)
+    replaying = _confirm_replacements(path, data, selected, plans, console)
     lock, stopped = Lock(), Event()
 
     def run(index):
@@ -472,9 +473,13 @@ async def generate_responses(
                 return f"Session {index + 1}: {exc}"
         return None
 
-    try:
-        failures = [failure for failure in await asyncio.gather(*(update(index) for index in selected)) if failure]
-        if failures:
-            raise RuntimeError("\n".join(failures))
-    finally:
-        stopped.set()
+    message = "Replaying sessions and updating simulator responses..." if replaying else "Updating simulator responses..."
+    if not console.is_terminal or console.is_dumb_terminal:
+        console.print(message)
+    with console.status(message, spinner="dots"):
+        try:
+            failures = [failure for failure in await asyncio.gather(*(update(index) for index in selected)) if failure]
+            if failures:
+                raise RuntimeError("\n".join(failures))
+        finally:
+            stopped.set()

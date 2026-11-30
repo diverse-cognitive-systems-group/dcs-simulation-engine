@@ -6,6 +6,7 @@ import webbrowser
 from pathlib import Path
 from typing import List, Optional
 
+import httpx
 import typer
 import typer.rich_utils as ru
 from dcs_simulation_engine.reporting.auto import VALID_SECTION_SLUGS, resolve_sections, run_analysis, run_coverage_report
@@ -95,6 +96,23 @@ def _require_repo_checkout(command_name: str) -> Path:
     _console.print(f"ERROR: `dcs {command_name}` is currently available only from a repository checkout.", style="error")
     _console.print("Run this command from the DCS repository, or install from source if you need authoring tools.", style="dim")
     raise typer.Exit(1)
+
+
+def _anonymous_key_command(server_url: str) -> str:
+    anonymous_url = f"{server_url.rstrip('/')}/api/player/anonymous"
+    return f"curl -s -X POST {anonymous_url} | python3 -c 'import sys, json; print(json.load(sys.stdin)[\"api_key\"])'"
+
+
+def _hitl_update_error_message(exc: Exception, server_url: str) -> str:
+    message = f"ERROR: {exc}"
+    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 401:
+        message += (
+            "\nCheck that your DCS API key is current. If you started a new engine instance, "
+            "its API key may have changed.\n"
+            f"Generate an anonymous key:\n  {_anonymous_key_command(server_url)}\n\n"
+            "Save the key as DCS_API_KEY or pass it with --api-key."
+        )
+    return message
 
 
 # ---------------------------------------------------------------------------
@@ -649,7 +667,11 @@ def _hitl_update_cmd(
                 client.health()
                 server_config = client.server_config()
         except Exception as exc:
-            _console.print(f"ERROR: Could not connect to the DCS server at {server_url}.\nDetails: {exc}", style="error")
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 401:
+                message = _hitl_update_error_message(exc, server_url)
+            else:
+                message = f"ERROR: Could not connect to the DCS server at {server_url}.\nDetails: {exc}"
+            _console.print(message, style="error")
             raise typer.Exit(1) from exc
         if server_config.authentication_required:
             _console.print(
@@ -658,13 +680,9 @@ def _hitl_update_cmd(
                 soft_wrap=True,
             )
         if not api_key.strip():
-            anonymous_url = f"{server_url.rstrip('/')}/api/player/anonymous"
-            anonymous_key_command = (
-                f"curl -s -X POST {anonymous_url} | python3 -c 'import sys, json; print(json.load(sys.stdin)[\"api_key\"])'"
-            )
             _console.print(
                 "ERROR: DCS API key is required to generate simulator responses.\n"
-                f"Generate an anonymous key:\n  {anonymous_key_command}\n\n"
+                f"Generate an anonymous key:\n  {_anonymous_key_command(server_url)}\n\n"
                 "Save the key as DCS_API_KEY or pass it with --api-key.",
                 style="error",
                 soft_wrap=True,
@@ -697,7 +715,7 @@ def _hitl_update_cmd(
     except (KeyboardInterrupt, typer.Abort):
         _console.print("Paused. Saved progress will be resumed on the next update.", style="warning")
     except Exception as exc:
-        _console.print(f"ERROR: {exc}", style="error")
+        _console.print(_hitl_update_error_message(exc, server_url), style="error")
         failed = True
 
     try:
