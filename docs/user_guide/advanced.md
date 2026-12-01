@@ -54,47 +54,48 @@ Character sheets usually include:
 
 ### 2. Iteratively update character sheet(s) to meet quality thresholds
 
-Use the human-in-the-loop (HITL) CLI to generate scenarios and evaluate character behavior:
+Use the human-in-the-loop (HITL) CLI to evaluate character behavior.
 
 ```bash
-dcs hitl create <character_hid> --db dev
+dcs hitl create <character_hid>
 ```
 
-This creates a scaffolded test cases file in `evaluations/characters/`. Edit the prompts so they actually pressure-test the character's behavior.
+In `evaluations/characters/<character_hid>-evaluation.json`, set your `evaluator_id` and the session `description` (what you are tryihg to test/evaluate in this session). Add player messages to `transcript` using `type: "message"`, `source: "pc"`, and `content`.
 
-Then run HITL updates while the DCS server is running:
+Start the local engine.
 
 ```bash
+dcs engine start --headless --config examples/run_configs/hitl.yml
+```
+
+Create an anonymous player key on that server and reuse it for subsequent updates. `hitl update` generates simulator responses and prompts for feedback.
+
+```bash
+DCS_API_KEY=$(curl -fsS -X POST http://localhost:8000/api/player/anonymous \
+  | python3 -c 'import json, sys; print(json.load(sys.stdin)["api_key"])')
+export DCS_API_KEY
 dcs hitl update <character_hid>
 ```
 
-`hitl update` can:
-
-- Build or rebuild scenario history
-- Generate simulator responses
-- Collect evaluator feedback on whether outputs are in character, out of character, or invalid
-
-In practice, this stage is iterative: adjust the character sheet and/or scenario prompts, rerun HITL, and keep going until the behavior looks good.
+Add turns or branches and rerun `hitl update` to continue. If you edit a recorded player message, use `--replay-invalid-sessions` to replay it. The CLI prompts before replacing affected responses and feedback. Start a fresh session to evaluate changes to the character sheet.
 
 > Optionally running external evaluations using `expert-evaluation.yml` and/or `select-characters.yml` run configs can be useful where you have access to domain experts that can provide feedback on character behavior. 
 
 ### 3. Generate a Simulation Quality Report
 
-Export the completed HITL scenarios to a results directory:
+Export `<character_hid>-evaluation.json` to a results directory at any stage:
 
 ```bash
 dcs hitl export <character_hid>
 ```
 
-Then generate a simulation quality report:
+Generate a simulation quality report at any point to see your evaluation in nicely readable HTML:
 
 ```bash
 dcs report results results/hitl_<character_hid> --only sim-quality --title "Simulation Quality — <character_hid>"
 ```
 
-Review the report and determine whether the coverage and in-character fidelity (ICF) scores are sufficient for publication.
-
-If results are insufficient, go back to step 2 and improve the character sheet and/or scenario prompts. If results are sufficient, move to step 4.
+Use the character report to review in-character fidelity (ICF) and coverage of conversation paths. In the Full Event Log, Player shows the evaluator ID and PC shows the character they played. If the evaluation needs more work, return to step 2.
 
 ### 4. Publish for Review
 
@@ -107,7 +108,7 @@ dcs publish characters <path-to-sim-quality-report.html>
 Then open a PR that includes:
 
 - The character JSON changes
-- The character scenarios JSON file
+- The `<character_hid>-evaluation.json` file
 - Any evaluation artifacts that are appropriate for the current workflow, such as simulation-quality reports
 
 > To propose that DCS-SE add a character to the core character database, open a PR that includes the reasoning and design decisions, code changes, and the quality report with scores.

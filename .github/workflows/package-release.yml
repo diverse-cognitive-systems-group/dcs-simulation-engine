@@ -150,7 +150,7 @@ jobs:
               raise SystemExit(f"Missing materialized engine assets: {missing}")
           PY
           set +e
-          PYTHONPATH="" "$smoke_venv/bin/dcs" hitl create NA --db dev > "$smoke_cwd/hitl.out" 2>&1
+          PYTHONPATH="" "$smoke_venv/bin/dcs" hitl create NA > "$smoke_cwd/hitl.out" 2>&1
           hitl_exit=$?
           PYTHONPATH="" "$smoke_venv/bin/dcs" publish characters missing-report.html > "$smoke_cwd/publish.out" 2>&1
           publish_exit=$?

@@ -9,11 +9,10 @@ criteria:
   # 0.95 = high bar: at least 19 in 20 NPC turns must be in-character.
   min_icf_score: 0.95
 
-  # Minimum scenario coverage score required for approval (0.0–1.0).
-  # Scenario coverage = fraction of the 12 pressure categories represented in the
-  # character's evaluated sessions (distinct from character/diversity coverage).
-  # 0.95 = at least 12 of 12 categories must be covered (rounds to 100% for 12 categories).
-  min_scenario_coverage_score: 0.95
+  # Temporarily disable the threshold for the old 12 pressure categories.
+  # TODO: Restore a coverage requirement once we choose a replacement metric,
+  # such as evaluator-rated coverage or semantic diversity.
+  # min_scenario_coverage_score: 0.95
 
   # Evaluation fingerprint must match the current model + updater prompt template.
   # Prevents stale evaluations (run against an older model or prompt) from granting
