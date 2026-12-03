@@ -2,6 +2,8 @@
 
 The **Diverse Cognitive Systems Simulation Engine (DCS-SE) is an RPG-style gameplay framework for interacting with diverse cognitive systems (DCSs).** This includes neurodivergent humans, AI agents, hybrid systems, and [many other forms of intelligence](faq.md#what-is-diverse-intelligence-di).
 
+Read the [DCS-SE tech paper](https://hdl.handle.net/1853/82576) for a deeper dive into the design and research program the engine supports. 
+
 ![RPG-style DCS-SE gameplay](assets/full-turn.gif)
 
 ## What it enables

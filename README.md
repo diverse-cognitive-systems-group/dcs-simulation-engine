@@ -5,6 +5,7 @@
 <a href="https://dcs-demo-ui.fly.dev" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/UI%20Demo-blue" alt="UI Demo"></a>
 <a href="https://dcs-demo-api.fly.dev/docs" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/API%20Demo-blue" alt="API Demo"></a>
 <a href="https://diverse-cognitive-systems-group.github.io/dcs-simulation-engine/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Docs-blue" alt="Documentation"></a>
+<a href="https://hdl.handle.net/1853/82576" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Tech%20Paper-blue" alt="Tech Paper"></a>
 [![Build Status](https://github.com/diverse-cognitive-systems-group/dcs-simulation-engine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/diverse-cognitive-systems-group/dcs-simulation-engine/actions/workflows/ci.yml)
 
 ## What is this?
