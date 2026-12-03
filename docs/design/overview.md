@@ -4,6 +4,8 @@ The system is designed to be extensible and adaptable across research, training,
 
 👉 See the [Software Architecture](../software_architecture.md) for software-specific design/architecture details.
 
+👉 See the [DCS-SE tech paper](https://hdl.handle.net/1853/82576) for a deeper dive into the theoretical foundations of DCS-SE and the broader research program it supports.
+
 ## Requirements Checklist
 
 DCS-SE is designed to support:
